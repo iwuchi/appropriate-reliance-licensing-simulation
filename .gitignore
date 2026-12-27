@@ -6,3 +6,5 @@ __pycache__/
 .env
 data/generated/
 .DS_Store
+*.egg-info/
+*.kate-swp
