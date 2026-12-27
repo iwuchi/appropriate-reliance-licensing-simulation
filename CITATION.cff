@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+title: "Fairness, Calibration, and Appropriate Reliance in AI-Assisted Licence Eligibility Decisions: A Reproducible Simulation"
+message: "A synthetic methods artifact. Not a human-subject study and not evidence about real applicants or reviewers."
+type: software
+authors:
+  - family-names: "Iwuala"
+    given-names: "Chibueze"
+version: 0.1.0
+license: MIT
