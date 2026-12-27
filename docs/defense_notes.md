@@ -120,6 +120,37 @@ The MC mean (0.226) is a bit higher than the single-seed point (0.202) —
 that is normal variation, not a bug. Bootstrap and MC answer different
 questions; the report must present both, not pick one.
 
+## Entry #14 — Documentation structure
+Six files an examiner may open, each with a distinct purpose:
+- README.md — front door: question, method, main findings, how to run,
+  limitations, ethical warning
+- report/technical_report.md — the 4–6 page writeup, real numbers, real
+  figures referenced
+- docs/results_summary.md — single source of truth for every number, with
+  CSV source cited
+- docs/limitations.md — full consolidated list, one place
+- docs/how_to_reproduce.md — explicit step-by-step for a new machine
+- docs/portfolio_entry.md — 1-page application-ready summary
+Plus analysis_plan.md (hypotheses before results, results status appended),
+data_dictionary.md (every column), defense_notes.md (this file), references.bib.
+
+## Entry #15 — Calibration finding, memorized
+The historical_with_proxy model: ECE vs y_hist = 0.0187 (well calibrated to
+the LABEL it was trained on), ECE vs y_true = 0.0850 (badly miscalibrated to
+TRUTH). Ratio ~4.5x. The oracle: reverse — ECE vs y_true = 0.0166, ECE vs
+y_hist = 0.0999. Memorize: "calibrated to history, miscalibrated to truth".
+Say it in the interview.
+
+## Entry #16 — the honesty sentence
+At the end of the interview, if the examiner asks "what does this prove and
+what doesn't": "This proves I can build a reproducible synthetic world with
+known truth, plant three distinct bias mechanisms, train interpretable
+models, measure fairness/calibration/reliance, quantify uncertainty, and read
+an ablation honestly. It does not prove any real regulator is unfair, any
+real group is treated badly, or any real reviewer behaves like the policy
+model. That distinction is the discipline I am most proud of."
+
+
 
 Predictions written before you run — write these down in your defense_notes.md before executing:
 
