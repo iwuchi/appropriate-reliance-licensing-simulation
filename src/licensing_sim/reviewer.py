@@ -1,0 +1,84 @@
+"""Simulated reviewer: initial decision H and six policies producing F.
+
+The reviewer is a POLICY MODEL — not a human. Skill is controlled by
+`reviewer.skill_noise_sd`; higher = noisier = less skilled. No claim
+about real reviewers is made.
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+
+def _logit(p):
+    p = np.clip(np.asarray(p, dtype=float), 1e-6, 1 - 1e-6)
+    return np.log(p / (1 - p))
+
+
+def _sigmoid(x):
+    return 1.0 / (1.0 + np.exp(-x))
+
+
+def generate_reviewer_initial(df: pd.DataFrame, cfg: dict, rng: np.random.Generator) -> np.ndarray:
+    """H ~ Bernoulli(sigmoid(logit(p_true) + Normal(0, skill_noise_sd))).
+
+    Higher skill_noise_sd = noisier reviewer. Lower = more skilled.
+    The reviewer's internal signal is the latent true log-odds plus noise.
+    """
+    sd = float(cfg["reviewer"]["skill_noise_sd"])
+    eta = _logit(df["p_true"].to_numpy())
+    noisy = eta + rng.normal(0.0, sd, len(df))
+    p_h = _sigmoid(noisy)
+    return (rng.random(len(df)) < p_h).astype(int)
+
+
+def apply_policy(policy_name: str, h: np.ndarray, proba: np.ndarray,
+                 cfg: dict, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
+    """Return (f_final, deferred_mask). f = -1 where deferred."""
+    n = len(h)
+    threshold = float(cfg["models"]["primary_threshold"])
+    trust = float(cfg["reviewer"]["trust_ai"])
+    cutoff = float(cfg["reviewer"]["checklist_confidence_cutoff"])
+    y_hat = (proba >= threshold).astype(int)
+    deferred = np.zeros(n, dtype=int)
+
+    if policy_name == "human_only":
+        f = h.copy()
+    elif policy_name == "ai_only":
+        f = y_hat.copy()
+    elif policy_name == "always_follow_ai":
+        f = y_hat.copy()
+    elif policy_name == "confidence_sensitive":
+        # follow AI when the AI is confident: |p - 0.5| * 2 > (1 - trust)
+        confidence = np.abs(proba - 0.5) * 2.0
+        follow_ai = confidence > (1.0 - trust)
+        f = np.where(follow_ai, y_hat, h)
+    elif policy_name == "evidence_checklist":
+        # stochastic: follow AI with probability trust, else keep H
+        follow_ai = rng.random(n) < trust
+        f = np.where(follow_ai, y_hat, h)
+    elif policy_name == "uncertainty_deferral":
+        # defer when probability is close to the decision threshold
+        band = 0.10
+        deferred = (np.abs(proba - threshold) < band).astype(int)
+        f = np.where(deferred == 1, -1, y_hat)
+    else:
+        raise ValueError(f"unknown policy: {policy_name}")
+
+    return f, deferred
+
+
+def simulate_all_policies(df: pd.DataFrame, proba: np.ndarray,
+                          cfg: dict, rng: np.random.Generator) -> pd.DataFrame:
+    """Return a copy of df with f_final_<policy> and deferred_<policy> columns."""
+    out = df.copy()
+    h = out["h_initial"].to_numpy()
+    for policy in cfg["reviewer"]["policies"]:
+        # seed a fresh rng stream per policy so policies are independent
+        policy_rng = np.random.default_rng(
+            int(cfg["project"]["seed"]) + hash(policy) % 10_000_000
+        )
+        f, deferred = apply_policy(policy, h, proba, cfg, policy_rng)
+        out[f"f_final_{policy}"] = f
+        out[f"deferred_{policy}"] = deferred
+    return out
