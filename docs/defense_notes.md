@@ -150,6 +150,12 @@ an ablation honestly. It does not prove any real regulator is unfair, any
 real group is treated badly, or any real reviewer behaves like the policy
 model. That distinction is the discipline I am most proud of."
 
+## Entry #17 — commit history artifact
+Two commits (c18d4b2, 142bb6b) share the message "Docs: complete README
+and technical report with all findings". The first was a paste failure —
+only untracked source files got committed. The second added the actual
+README and report. Not rewritten, since the repo was already published.
+If asked: "I do not rewrite published history for cosmetic reasons."
 
 
 Predictions written before you run — write these down in your defense_notes.md before executing:
