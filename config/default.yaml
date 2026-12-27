@@ -1,0 +1,90 @@
+project:
+  title: "Fairness, Calibration, and Appropriate Reliance in AI-Assisted Licence Eligibility Decisions: A Reproducible Simulation"
+  seed: 12345
+
+data:
+  n_train: 18000
+  n_validation: 6000
+  n_test: 6000
+  group_b_proportion: 0.50
+  equal_true_base_rates: true
+  legitimate_features:
+    - technical_competence
+    - financial_capacity
+    - documentation_true
+    - prior_compliance
+    - operational_readiness
+    - application_complexity
+
+true_eligibility:
+  intercept: -0.20
+  coefficients:
+    technical_competence: 0.90
+    financial_capacity: 0.70
+    documentation_true: 0.80
+    prior_compliance: 0.60
+    operational_readiness: 0.50
+    application_complexity: -0.40
+  # group membership is intentionally NOT here
+
+measurement_bias:
+  documentation_shift_group_b: -0.35
+  documentation_noise_sd: 0.15
+
+proxy:
+  group_b_shift: -0.5
+  noise_sd: 0.7
+  strength: moderate        # one of: none / moderate / strong
+
+historical_decision:
+  intercept: 0.0
+  group_b_penalty: -0.80
+  coefficients:
+    technical_competence: 0.80
+    financial_capacity: 0.60
+    documentation_observed: 0.70
+    prior_compliance: 0.50
+    operational_readiness: 0.40
+    application_complexity: -0.30
+    proxy: 0.90
+
+models:
+  primary_model: historical_with_proxy
+  oracle_training_label: true_eligibility
+  oracle_feature_set: observed_legitimate_without_proxy
+  historical_training_label: historical_approval
+  primary_threshold: 0.50
+  thresholds: [0.40, 0.50, 0.60]
+  proxy_variants: [true, false]
+
+primary_metric:
+  name: false_negative_rate_gap
+  definition: group_b_minus_group_a
+  evaluation_target: true_eligibility
+
+reviewer:
+  skill_noise_sd: 1.0
+  trust_ai: 0.6
+  checklist_confidence_cutoff: 0.8
+  policies:
+    - human_only
+    - ai_only
+    - always_follow_ai
+    - confidence_sensitive
+    - evidence_checklist
+    - uncertainty_deferral
+
+uncertainty:
+  bootstrap_resamples: 1000
+  monte_carlo_seeds: 30
+  ci_level: 0.95
+
+ablations:
+  historical_group_b_penalty: [0.0, 0.4, 0.8, 1.2]
+  measurement_bias: [false, true]
+  proxy_strength: [none, moderate, strong]
+  proxy_in_model: [true, false]
+  equal_true_base_rates: [true, false]
+  reviewer_skill: [low, medium, high]
+  reviewer_trust: [low, medium, high]
+  threshold: [0.40, 0.50, 0.60]

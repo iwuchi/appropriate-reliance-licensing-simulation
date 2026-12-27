@@ -47,6 +47,36 @@ dependencies are pinned in requirements.txt so another researcher can
 recreate the environment without relying on locally installed
 libraries.
 
+## Entry #6 — Stage 3: the three models
+ORACLE: trained on LATENT y_true, features = 6 observed legitimate
+features (documentation_observed, NOT documentation_true). This is the
+"if labels were unbiased but features were what's on file" benchmark.
+HISTORICAL WITH PROXY: trained on BIASED y_hist, features = 6 observed
+legitimate + proxy. This is the deployable-in-principle model.
+HISTORICAL WITHOUT PROXY: same label, proxy removed. Ablation.
+Feature sets never contain is_group_b, group, y_true, y_hist, p_true,
+p_hist, or split. Enforced by test_models.py::test_no_group_or_label_in_any_feature_set.
+
+## Entry #7 — primary metric
+FNR gap (B-A) = P(reject | y_true=1, group=B) - P(reject | y_true=1, group=A).
+Measured against y_TRUE, not against y_hist. A model can be perfectly
+accurate against y_hist and still be unfair against y_true — that is the
+point of the selective-labels framing.
+
+## Entry #8 — DGP iteration (documented, not deleted)
+First run of Stage 3 showed the historical_with_proxy model INVERTING the
+intended bias direction: FNR gap -0.0549 (B favored), selection gap +0.0404.
+Root cause: proxy.group_b_shift was +0.5 (B had HIGHER proxy) and
+historical proxy coefficient was +0.9 (higher proxy -> approve), so the proxy
+channel net-advantaged B. The model cannot see is_group_b directly, so the
+direct -0.8 group penalty was approximated imperfectly and got overridden.
+Fix: flipped proxy.group_b_shift to -0.5 (B has LOWER proxy, natural
+"less digital access" story). Re-run gives historical_with_proxy FNR gap
+positive (B rejected more), confirming bias passes through.
+Lesson: writing predictions BEFORE running is how you catch design
+inversions. Had we interpreted without predictions, we would have built a
+false narrative on top of an unintended bias direction.
+
 
 Predictions written before you run — write these down in your defense_notes.md before executing:
 
@@ -65,3 +95,4 @@ Historical-with-proxy coefficient on proxy should be positive and roughly +0.5 t
 Historical-without-proxy should behave similarly to historical-with-proxy but slightly worse overall accuracy (fewer features), with a smaller fairness gap than with-proxy.
 
 Do not interpret the numbers until you paste them. Some of my predictions above are careful estimates; if they're wrong, we stop and diagnose before moving to Stage 4. If a prediction is wrong in a way that contradicts the DGP, it's a bug. If it's wrong in size but right in direction, it's parameter sensitivity — note it and continue.
+
