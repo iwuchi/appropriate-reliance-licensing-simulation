@@ -77,6 +77,49 @@ Lesson: writing predictions BEFORE running is how you catch design
 inversions. Had we interpreted without predictions, we would have built a
 false narrative on top of an unintended bias direction.
 
+## Entry #9 — evidence_checklist limitation
+The `evidence_checklist` policy is implemented as stochastic following
+(follow AI with probability trust_ai, else keep H). It does NOT currently
+use `checklist_confidence_cutoff` — that parameter is unused. The name
+implies "check evidence before following", but the implementation is
+"partial trust". A faithful version would use |p_true − 0.5| as a proxy
+for evidence strength and follow AI only when the reviewer's own evidence
+is weak. Listed as a limitation; fix is post-deadline.
+
+## Entry #10 — ablation sign bug (fixed)
+First ablation run passed penalty magnitudes [0.0, 0.4, 0.8, 1.2] directly
+into historical_decision.group_b_penalty, which the DGP adds to Group B's
+eta_hist. Positive values therefore ADVANTAGED Group B (opposite of intent).
+Result: fnr_gap fell monotonically with "penalty" (0.165 -> 0.097).
+Fix: negate penalty magnitude on the way into the config. Direction now
+matches intent (fnr_gap rises with penalty). Documented rather than deleted.
+
+## Entry #11 — calibration finding (the sophisticated one)
+Oracle: ece_vs_ytrue = 0.0166, ece_vs_yhist = 0.0999  -> calibrated to TRUTH.
+Hist_with_proxy: ece_vs_ytrue = 0.0850, ece_vs_yhist = 0.0187 -> calibrated
+to HISTORY, miscalibrated to TRUTH (4.5x worse).
+This is the artifact's key methodological point: a model can look
+well-calibrated against the biased label it was trained on while being
+miscalibrated against true eligibility. "Calibrated" is not a property of
+the model alone; it is a model-target pair.
+
+## Entry #12 — oracle FNR gap is NOT zero (why)
+Oracle trained on y_true (unbiased label) but on observed features,
+which include documentation_observed (biased by -0.35 for B). So even the
+oracle inherits some fairness gap through the feature channel. Its MC mean
+FNR gap is 0.071 (std 0.017). Single-seed 12345 happens to be at the low
+end of the MC range (0.0445, the minimum of 30 seeds). Report should
+present the MC mean as the typical oracle value, not the single-seed number.
+
+## Entry #13 — bootstrap vs Monte Carlo (the distinction)
+- Bootstrap 95% CI for fnr_gap (single seed): [0.164, 0.238], point 0.202.
+  This is within-sample uncertainty.
+- Monte Carlo across 30 seeds: fnr_gap mean 0.226, std 0.018, range
+  [0.199, 0.271]. This is population-regeneration uncertainty.
+The MC mean (0.226) is a bit higher than the single-seed point (0.202) —
+that is normal variation, not a bug. Bootstrap and MC answer different
+questions; the report must present both, not pick one.
+
 
 Predictions written before you run — write these down in your defense_notes.md before executing:
 
