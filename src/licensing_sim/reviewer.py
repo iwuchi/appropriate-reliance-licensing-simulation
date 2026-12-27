@@ -8,7 +8,12 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import hashlib
 
+def _policy_seed(base_seed: int, policy: str) -> int:
+    """Deterministic seed derived from base seed and policy name."""
+    digest = hashlib.sha256(f"{base_seed}:{policy}".encode()).hexdigest()
+    return int(digest, 16) % (2**31)
 
 def _logit(p):
     p = np.clip(np.asarray(p, dtype=float), 1e-6, 1 - 1e-6)
@@ -75,9 +80,7 @@ def simulate_all_policies(df: pd.DataFrame, proba: np.ndarray,
     h = out["h_initial"].to_numpy()
     for policy in cfg["reviewer"]["policies"]:
         # seed a fresh rng stream per policy so policies are independent
-        policy_rng = np.random.default_rng(
-            int(cfg["project"]["seed"]) + hash(policy) % 10_000_000
-        )
+        policy_rng = np.random.default_rng(_policy_seed(int(cfg["project"]["seed"]), policy))
         f, deferred = apply_policy(policy, h, proba, cfg, policy_rng)
         out[f"f_final_{policy}"] = f
         out[f"deferred_{policy}"] = deferred
