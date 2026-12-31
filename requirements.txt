@@ -1,7 +1,6 @@
-numpy
-pandas
-scikit-learn
-matplotlib
-scipy
-PyYAML
-pytest
+numpy>=2.1,<3
+pandas>=2.2,<3
+scikit-learn>=1.6,<2
+matplotlib>=3.9,<4
+PyYAML>=6.0,<7
+pytest>=8,<9

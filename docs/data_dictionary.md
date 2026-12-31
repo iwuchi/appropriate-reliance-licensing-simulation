@@ -1,49 +1,54 @@
 # Data Dictionary
 
-All rows are synthetic. Groups A and B are abstract labels; they are
-not ethnicity, religion, region, gender, or any real population.
+All rows are synthetic. Groups A and B are abstract labels; they are not ethnicity, religion, region, gender, or any real population.
 
-## Split columns
+## Split and group columns
+
 | Column | Type | Meaning |
 |---|---|---|
-| split | str | "train" \| "val" \| "test" |
+| `split` | str | `train`, `val`, or `test` |
+| `group` | str | Abstract group label, `A` or `B` |
+| `is_group_b` | int | 1 for Group B, 0 for Group A |
 
-## Group
-| Column | Type | Meaning | Observable in reality? |
+## Legitimate features
+
+The six legitimate features are drawn independently from standard normal distributions for both groups in the default configuration.
+
+| Column | Type | Meaning | Observable in the simulated decision process? |
 |---|---|---|---|
-| group | str | "A" or "B" — abstract | Group membership may be known; here it is a label only |
-| is_group_b | int | 1 if group B, else 0 | — |
+| `technical_competence` | float | Technical skill score | Yes |
+| `financial_capacity` | float | Financial standing | Yes |
+| `documentation_true` | float | Latent true documentation completeness | No |
+| `prior_compliance` | float | Prior compliance record | Yes |
+| `operational_readiness` | float | Readiness to operate | Yes |
+| `application_complexity` | float | Complexity of application | Yes |
 
-## Legitimate features (standardized, mean 0 sd 1 by design)
-| Column | Type | Meaning | Observable in reality? |
+## Measured documentation and proxy
+
+| Column | Type | Meaning | Observable? |
 |---|---|---|---|
-| technical_competence | float | Technical skill score | Yes |
-| financial_capacity | float | Financial standing | Yes |
-| documentation_true | float | TRUE documentation completeness (latent) | No |
-| compliance_history | float | Prior compliance record | Yes |
-| operational_readiness | float | Readiness to operate | Yes |
-| application_complexity | float | Complexity of application | Yes |
+| `documentation_observed` | float | `documentation_true + documentation_shift_group_b * is_group_b + noise` | Yes |
+| `proxy` | float | Group-correlated variable unrelated to true eligibility | Yes |
 
-## Measurement-biased feature
-| Column | Type | Meaning | Observable in reality? |
+## Latent probabilities and outcomes
+
+| Column | Type | Meaning | Observable? |
 |---|---|---|---|
-| documentation_observed | float | Recorded documentation score = documentation_true + shift*is_group_b + noise | Yes |
+| `p_true` | float | Probability of true eligibility from the true-eligibility equation | No |
+| `y_true` | int | True eligibility, `Y` | No |
+| `p_hist` | float | Probability of historical approval from the historical-decision equation | No |
+| `y_hist` | int | Historical approval decision, `Y_hist` | Yes, as an archive label |
+| `h_initial` | int | Simulated reviewer initial decision, `H`, generated for the test split | Only if captured before advice |
 
-## Proxy
-| Column | Type | Meaning | Observable in reality? |
-|---|---|---|---|
-| proxy | float | Group-correlated, not causally related to eligibility (e.g. digital-access quality) | Yes — plausibly available |
+## Model and policy outputs
 
-## Outcomes (the five quantities)
-| Column | Type | Meaning | Observable in reality? |
-|---|---|---|---|
-| y_true | int | Y — true eligibility, generated without group | **No** |
-| y_hist | int | Y_hist — historical approval decision, generated WITH group-related bias | Yes (archive) |
-| y_hat_<model>_<threshold> | int | Ŷ — AI recommendation, per model and threshold | Yes once deployed |
-| h_initial | int | H — reviewer initial decision, before AI advice | Only in a study that captures it |
-| f_final_<policy> | int | F — final decision after AI advice, per policy | Yes in production |
+Model probabilities and thresholded recommendations are calculated during the experiment; they are not stored as permanent columns in the simulated applicant table.
 
-## Derived (per run)
-- y_hat_<model>_p<prob> : model recommendation at threshold p (0.40 / 0.50 / 0.60)
-- f_final_<policy>     : final decision under each reviewer policy
-- deferred_<policy>    : 1 if case deferred (not decided), else 0
+For each configured reviewer policy, the experiment creates:
+
+| Column pattern | Type | Meaning |
+|---|---|---|
+| `f_final_<policy>` | int | Final decision, `F`; `-1` means deferred |
+| `deferred_<policy>` | int | 1 if deferred, otherwise 0 |
+
+The evidence-checklist score is calculated from observable features during policy simulation and is not stored as a permanent applicant-table column.

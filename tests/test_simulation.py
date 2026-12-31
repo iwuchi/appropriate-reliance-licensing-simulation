@@ -2,6 +2,7 @@
 import numpy as np
 import pandas as pd
 import pytest
+import copy
 
 from licensing_sim.config import load_config
 from licensing_sim.simulate import simulate
@@ -76,3 +77,26 @@ def test_proxy_correlated_with_group(df):
     assert means["B"] < means["A"], (
         f"expected proxy mean B ({means['B']:.3f}) < A ({means['A']:.3f})"
     )
+
+def test_zero_bias_channels_recover_true_probability(cfg):
+    cfg0 = copy.deepcopy(cfg)
+    cfg0["measurement_bias"]["documentation_shift_group_b"] = 0.0
+    cfg0["measurement_bias"]["documentation_noise_sd"] = 0.0
+    cfg0["historical_decision"]["group_b_penalty"] = 0.0
+    cfg0["historical_decision"]["proxy_coefficient"] = 0.0
+    df0 = simulate(cfg0, seed=42)
+    assert np.allclose(df0["p_hist"].to_numpy(), df0["p_true"].to_numpy())
+
+
+def test_group_b_penalty_shifts_historical_logit_exactly(cfg):
+    cfg0 = copy.deepcopy(cfg)
+    cfg0["measurement_bias"]["documentation_shift_group_b"] = 0.0
+    cfg0["measurement_bias"]["documentation_noise_sd"] = 0.0
+    cfg0["historical_decision"]["proxy_coefficient"] = 0.0
+    cfg0["historical_decision"]["group_b_penalty"] = -0.80
+    df0 = simulate(cfg0, seed=42)
+    logit_true = np.log(df0["p_true"] / (1 - df0["p_true"]))
+    logit_hist = np.log(df0["p_hist"] / (1 - df0["p_hist"]))
+    diff = (logit_hist - logit_true).to_numpy()
+    assert np.allclose(diff[df0["is_group_b"].to_numpy() == 0], 0.0)
+    assert np.allclose(diff[df0["is_group_b"].to_numpy() == 1], -0.80)

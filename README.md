@@ -1,12 +1,12 @@
 # Fairness, Calibration, and Appropriate Reliance in AI-Assisted Licence Eligibility Decisions: A Reproducible Simulation
 
-**⚠️ READ FIRST — this is a synthetic methods artifact.**
+**Read first: this is a synthetic methods artifact.**
 
-- NOT a human-subject study
-- NOT evidence about real Nigerian applicants, reviewers, or regulators
-- NOT a deployable licensing system
-- Groups A and B are **abstract** — not ethnicity, religion, region, gender, or any real population
-- The "reviewer" is a **policy model**, not simulated human judgment. Its assumptions are stated and swept, not claimed as human behaviour.
+- It is not a human-subject study.
+- It is not evidence about real Nigerian applicants, reviewers, or regulators.
+- It is not a deployable licensing system.
+- Groups A and B are abstract. They do not represent ethnicity, religion, region, gender, or any real population.
+- The reviewer is a policy model, not simulated human judgment. Its assumptions are stated in the configuration and varied in ablations.
 
 ## Research question
 
@@ -14,79 +14,84 @@ When historical licensing decisions contain group-related bias, how does that bi
 
 ## Status
 
-Complete — Stages 1–7 implemented. One command regenerates every table and figure:
+Complete. One command regenerates the tables and figures:
 
     python -m licensing_sim.run_experiment --config config/default.yaml
 
-## Method (summary)
+The final run produces 8 CSV tables, 5 PNG figures, and 40 passing tests.
 
-30,000 synthetic applicants (18k train / 6k val / 6k test). Six legitimate features drawn iid N(0,1) for both groups — equal true qualification distributions by construction. True eligibility `Y` is generated from a logistic model that excludes group membership. Three bias mechanisms are planted: (i) historical-label penalty of −0.8 log-odds for Group B; (ii) measurement bias on documentation (`documentation_observed = documentation_true − 0.35·is_group_b + noise`); (iii) a proxy correlated with group (Group B shifted −0.5) but not with true eligibility. `Y_hist` — the biased label a historical model trains on — is generated from a separate logistic model using `documentation_observed`, the proxy, and the Group B penalty. Three models are compared on the test split against `Y_true`: oracle (trained on `Y_true`, six observed legitimate features, no proxy), historical with proxy (trained on `Y_hist`, features plus proxy), historical without proxy (ablation). One thousand bootstrap resamples for CIs, 30 Monte Carlo seeds for population regeneration, two ablation sweeps, six reviewer policies.
+## Method summary
 
-## Main findings (single seed = 12345, threshold 0.50)
+The simulation generates 30,000 synthetic applicants, split into 18,000 training, 6,000 validation, and 6,000 test cases. Six legitimate features are drawn from the same distribution for both groups, so true qualification distributions are equal by construction in the default configuration. True eligibility, `y_true`, is generated from a logistic model that excludes group membership.
 
-### Primary fairness metric — false-negative-rate gap (B − A) among truly eligible applicants
+Three bias mechanisms are planted:
 
-| Model | FNR gap | 95% bootstrap CI |
-|---|---|---|
-| Oracle | +0.0445 | — |
-| Historical without proxy | +0.0916 | — |
-| Historical with proxy | +0.2021 | [0.164, 0.238] |
+1. A historical-label penalty of −0.8 log-odds for Group B.
+2. Measurement bias in recorded documentation: `documentation_observed = documentation_true − 0.35 × is_group_b + noise`.
+3. A proxy correlated with group membership but unrelated to true eligibility. Group B is shifted by −0.5 on the proxy in the default configuration.
 
-The historical-with-proxy model wrongly rejects 55.5% of truly eligible Group B applicants vs 35.3% of Group A — a 20-percentage-point gap. Selection rate for Group B drops from 43.7% (oracle) to 26.5% (historical with proxy). The bias passes through all three channels.
+The historical label, `y_hist`, uses the same legitimate-feature weights as true eligibility, except that `documentation_true` is replaced by `documentation_observed`, and the proxy term and Group B penalty are added. Three logistic-regression models are compared against `y_true` on the test split:
 
-### Calibration — the sophisticated finding
+- **Oracle:** trained on `y_true`, using six observed legitimate features and no proxy.
+- **Historical with proxy:** trained on `y_hist`, using the six observed legitimate features plus the proxy.
+- **Historical without proxy:** trained on `y_hist`, with the proxy removed.
 
-| Model | ECE vs `Y_true` | ECE vs `Y_hist` |
-|---|---|---|
-| Oracle | 0.0166 | 0.0999 |
-| Historical with proxy | 0.0850 | 0.0187 |
-| Historical without proxy | 0.0822 | 0.0234 |
+The analysis uses 1,000 bootstrap resamples, 30 Monte Carlo seeds, eight one-at-a-time ablation dimensions, and six reviewer-policy rows.
 
-The historical-with-proxy model is well calibrated to the biased label it was trained on and badly calibrated to the truth. The oracle shows the reverse. "Calibrated" is not a property of a model alone — it is a model-target pair.
+## Main findings
 
-### Reliance under reviewer policies
+Results below use the default seed, 12345, and a threshold of 0.50 unless stated otherwise.
 
-| Policy | Switch | RAIR | RSR | Over | Under | Defer |
-|---|---|---|---|---|---|---|
-| human_only | 0.000 | 0.000 | 1.000 | 0.000 | 1.000 | 0.000 |
-| ai_only | 0.310 | 1.000 | 0.000 | 1.000 | 0.000 | 0.000 |
-| always_follow_ai | 0.310 | 1.000 | 0.000 | 1.000 | 0.000 | 0.000 |
-| confidence_sensitive | 0.157 | 0.575 | 0.586 | 0.414 | 0.425 | 0.000 |
-| evidence_checklist | 0.188 | 0.614 | 0.386 | 0.614 | 0.386 | 0.000 |
-| uncertainty_deferral | 0.280 | 1.000 | 0.000 | 1.000 | 0.000 | 0.179 |
+### Fairness gap
 
-RAIR (Relative AI Reliance) and RSR (Relative Self-Reliance) separate two distinct abilities: accepting correct advice and resisting wrong advice. Blind-follow has RAIR = 1 and RSR = 0. Ignore-AI has the reverse. The confidence-sensitive and checklist policies score moderately on both. The deferral policy defers ~18% of cases; deferral burden by group is not analysed here (limitation).
+The primary metric is the false-negative-rate gap, Group B minus Group A, among truly eligible applicants.
 
-### Monte Carlo variability (30 seeds)
+| Model | Group A FNR | Group B FNR | FNR gap | 95% bootstrap CI |
+|---|---:|---:|---:|---:|
+| Oracle | 0.2465 | 0.2911 | 0.0445 | 0.0126 to 0.0775 |
+| Historical without proxy | 0.4325 | 0.5232 | 0.0907 | 0.0538 to 0.1284 |
+| Historical with proxy | 0.3880 | 0.5773 | 0.1892 | 0.1522 to 0.2263 |
 
-| Model | Mean | Std | Min | Max |
-|---|---|---|---|---|
-| Oracle | 0.071 | 0.017 | 0.045 | 0.109 |
-| Historical without proxy | 0.096 | 0.019 | 0.063 | 0.132 |
-| Historical with proxy | 0.226 | 0.018 | 0.199 | 0.271 |
+The historical-with-proxy model rejected 57.7% of truly eligible Group B applicants and 38.8% of truly eligible Group A applicants. Removing the proxy reduced the gap but did not remove it, because the biased historical label and measurement shift remained.
 
-The single-seed historical-with-proxy value (0.202) sits near the low end of the MC range. The MC mean (0.226) is the more defensible headline.
+Across 30 Monte Carlo seeds, the mean FNR gap was 0.0710 for the oracle, 0.0935 for the historical-without-proxy model, and 0.2112 for the historical-with-proxy model. The bootstrap interval describes within-sample uncertainty; Monte Carlo describes population-regeneration uncertainty.
 
-### Ablation — label-bias penalty magnitude, threshold 0.50
+### Calibration
 
-| Penalty magnitude | FNR gap | Selection gap |
-|---|---|---|
-| 0.0 | 0.165 | −0.159 |
-| 0.4 | 0.188 | −0.158 |
-| 0.8 | 0.202 | −0.155 |
-| 1.2 | 0.206 | −0.155 |
+| Model | ECE against `y_true` | ECE against `y_hist` |
+|---|---:|---:|
+| Oracle | 0.0166 | 0.1248 |
+| Historical with proxy | 0.1098 | 0.0161 |
+| Historical without proxy | 0.1069 | 0.0254 |
 
-FNR gap grows monotonically with the planted penalty. At penalty 0, the remaining gap of 0.165 is entirely from measurement-bias and proxy channels.
+The historical-with-proxy model was well calibrated to the biased label it was trained on and badly miscalibrated to true eligibility. The oracle showed the reverse pattern. Calibration is therefore a property of a model-target pair, not of a model alone.
 
-### Ablation — threshold
+Platt scaling fitted to `y_hist` improved ECE against `y_hist` from 0.0161 to 0.0124 but worsened ECE against `y_true` from 0.1098 to 0.1211. Recalibration to a biased target does not repair that target.
 
-| Threshold | FNR gap | Selection gap |
-|---|---|---|
-| 0.40 | 0.181 | −0.180 |
-| 0.50 | 0.202 | −0.155 |
-| 0.60 | 0.219 | −0.150 |
+### Reviewer policies
 
-Higher threshold → higher FNR gap but slightly narrower selection gap. Threshold choice is not neutral.
+RAIR measures accepting correct AI advice when the reviewer was initially wrong. RSR measures resisting wrong AI advice when the reviewer was initially right.
+
+| Policy | Switch rate | RAIR | RSR | Overreliance | Underreliance | Deferral | Final FNR gap |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Human only | 0.0000 | 0.0000 | 1.0000 | 0.0000 | 1.0000 | 0.0000 | −0.0420 |
+| AI only | 0.3097 | 1.0000 | 0.0000 | 1.0000 | 0.0000 | 0.0000 | 0.1892 |
+| Always follow AI | 0.3097 | 1.0000 | 0.0000 | 1.0000 | 0.0000 | 0.0000 | 0.1892 |
+| Confidence sensitive | 0.1717 | 0.6161 | 0.5291 | 0.4709 | 0.3839 | 0.0000 | 0.1098 |
+| Evidence checklist | 0.3060 | 0.9972 | 0.0291 | 0.9709 | 0.0028 | 0.0000 | 0.1812 |
+| Uncertainty deferral | 0.2802 | 1.0000 | 0.0000 | 1.0000 | 0.0000 | 0.1530 | 0.2441 on decided cases |
+
+AI only and always follow AI produce the same final decisions. The confidence-sensitive policy was the most balanced. The evidence-checklist policy, as specified, behaved almost like blind following despite having the highest full-coverage accuracy, 0.7020. Uncertainty deferral reached 0.7334 accuracy on decided cases, but coverage fell to 0.847 and the decided-case FNR gap rose to 0.2441.
+
+### Ablations
+
+Eight dimensions were varied one at a time: historical-label penalty, threshold, measurement bias, proxy strength, proxy inclusion, equal true base rates, reviewer skill, and reviewer trust.
+
+Within the tested ranges, proxy strength had the largest effect. The FNR gap was 0.0550 with no proxy correlation, 0.1892 at the default moderate setting, and 0.3414 at the strong setting. Turning measurement bias off, by setting both the Group B documentation shift and documentation noise to zero, reduced the gap to 0.1239. Increasing the historical-label penalty magnitude from 0.0 to 1.2 increased the gap from 0.1637 to 0.1971. Raising the threshold from 0.40 to 0.60 increased the gap from 0.1860 to 0.2049.
+
+Reviewer trust strongly changed confidence-sensitive reliance. From low to high trust, RAIR rose from 0.3165 to 0.9148 while RSR fell from 0.8443 to 0.1494.
+
+Full numbers are in `docs/results_summary.md`.
 
 ## How to run
 
@@ -97,39 +102,42 @@ Higher threshold → higher FNR gap but slightly narrower selection gap. Thresho
     python -m licensing_sim.run_experiment --config config/default.yaml
     python -m pytest -q
 
-Expected: 31 tests pass; `results/tables/` has 7 CSVs; `results/figures/` has 5 PNGs. Step-by-step walkthrough: `docs/how_to_reproduce.md`.
+Expected: 40 tests pass; `results/tables/` contains 8 CSVs; `results/figures/` contains 5 PNGs. A step-by-step walkthrough is in `docs/how_to_reproduce.md`.
 
 ## Repository structure
 
-    config/default.yaml            all tunable parameters
-    docs/                          analysis_plan, data_dictionary, defense_notes,
-                                   how_to_reproduce, limitations, portfolio_entry,
-                                   references.bib, results_summary
+    config/default.yaml            main simulation parameters
+    docs/                          analysis plan, data dictionary, defense notes,
+                                   how to reproduce, limitations, portfolio entry,
+                                   references, results summary
     src/licensing_sim/             config, simulate, models, metrics, reviewer,
                                    plots, run_experiment
-    tests/                         31 unit tests
-    results/tables/                7 CSVs (generated)
-    results/figures/               5 PNGs (generated)
-    report/technical_report.md     4–6 page writeup
+    tests/                         40 unit tests
+    results/tables/                8 CSVs, generated
+    results/figures/               5 PNGs, generated
+    report/technical_report.md     technical writeup
 
-## Limitations (summary — full list in `docs/limitations.md`)
+## Limitations
 
-1. Synthetic. Every number is a property of the assumptions in `config/default.yaml`.
-2. Reviewer is a policy model, not a person. `evidence_checklist` is stochastic partial-trust; `checklist_confidence_cutoff` is unused.
-3. Groups A and B are abstract. No claim about any real population.
-4. Oracle is a benchmark, not deployable. It requires `Y_true` as a training label.
-5. Partial ablation coverage. Two dimensions swept; five specified in config.
-6. Bootstrap vs Monte Carlo answer different questions.
-7. Design iteration documented (Entry #8 of defense notes).
-8. Proportionality untested.
+1. The simulation is synthetic. Every number depends on the assumptions in `config/default.yaml`.
+2. The reviewer is a stylised policy model, not a person. Real reliance requires a human-subjects study.
+3. Groups A and B are abstract. No claim is made about any real population.
+4. The oracle is a benchmark, not a deployable model, because it is trained on latent true eligibility.
+5. Ablations vary one dimension at a time. Interactions between mechanisms are not estimated.
+6. Bootstrap and Monte Carlo uncertainty answer different questions.
+7. Design corrections are documented in `docs/defense_notes.md`, including the proxy-direction error and ablation sign error.
+8. Effect sizes depend on the chosen parameter magnitudes. They are not estimates for a real licensing system.
+9. Deferred-case outcomes, including delay, cost, and final approval, are not modelled.
+
+The full list is in `docs/limitations.md`.
 
 ## Ethical warning
 
-This is a synthetic simulation. It does not, and cannot, demonstrate that any regulator, group, or licensing system is unfair. Anyone citing this artifact must cite it as a methods demonstration — a reproducible template for studying bias pass-through and reliance — not as empirical evidence about people.
+This is a synthetic simulation. It does not demonstrate that any regulator, group, reviewer, or licensing system is unfair. It should be cited as a methods demonstration: a reproducible template for studying how bias can pass from historical labels and measured features through a model and reviewer policy.
 
 ## License
 
-MIT — see `LICENSE`.
+MIT. See `LICENSE`.
 
 ## Citation
 

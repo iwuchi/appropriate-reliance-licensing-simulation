@@ -3,9 +3,9 @@
 **Project:** *Fairness, Calibration, and Appropriate Reliance in AI-Assisted
 Licence Eligibility Decisions: A Reproducible Simulation*
 
-**Repository:** https://github.com/<your-handle>/appropriate-reliance-licensing-simulation
+**Repository:** https://github.com/iwuchi/appropriate-reliance-licensing-simulation
 
-**Status:** Complete. 31 tests passing. One command regenerates all tables,
+**Status:** Complete. 40 tests passing. One command regenerates all tables,
 figures, and results. Fully synthetic — no personal data.
 
 ## What the project asks
@@ -28,7 +28,7 @@ lifecycle:
 1. **Historical label bias** — a `−0.8` log-odds penalty against Group B in
    the historical approval label.
 2. **Measurement bias** — the *recorded* documentation score is 0.35 lower
-   for Group B even when *true* documentation is equal.
+   on average for Group B when *true* documentation is equal.
 3. **Proxy bias** — a group-correlated variable (digital access / distance /
    quality of online submission) that is unrelated to true eligibility.
 
@@ -41,29 +41,38 @@ that exclude group membership (a test enforces this):
 | Historical with proxy | historical label `Y_hist` (biased) | 6 + proxy |
 | Historical without proxy | `Y_hist` | 6 (proxy removed) |
 
-Six reviewer policies were simulated on the historical-with-proxy model:
+Six reviewer-policy rows were simulated on the historical-with-proxy model:
 human-only, AI-only, always-follow-AI, confidence-sensitive, evidence-checklist,
-uncertainty-deferral.
+and uncertainty-deferral. AI-only and always-follow-AI produce the same final
+decisions; they are separate benchmarks for the model alone and for a reviewer
+who never overrides it.
 
 ## What was found
 
-**Primary fairness result.** The historical-with-proxy model rejects **55.5%**
-of truly eligible Group B applicants vs **35.3%** of Group A — a **20-percentage-point
-FNR gap** (95% bootstrap CI [0.164, 0.238]; 30-seed Monte Carlo mean 0.226 ± 0.018).
-The gap is 4.5× the oracle's residual 0.045.
+**Primary fairness result.** The historical-with-proxy model rejects **57.7%**
+of truly eligible Group B applicants vs **38.8%** of Group A: an **18.9-percentage-point
+FNR gap** (95% bootstrap CI [0.152, 0.226]; 30-seed Monte Carlo mean 0.211 ± 0.017).
+The gap is about 4.3 times the 【entity-oracle¦canonical_name=Oracle】 residual of 0.045. Removing the proxy
+reduces the single-seed gap to 0.091, but does not remove it because the biased
+label and measurement shift remain.
 
-**Calibration contrast — the methodological finding.** The historical-with-proxy
-model is **well calibrated to the biased label it was trained on** (ECE 0.019
-vs `Y_hist`) and **badly miscalibrated to true eligibility** (ECE 0.085 vs
-`Y_true`) — the reverse of the oracle (0.017 vs truth, 0.100 vs history).
-**"Calibrated" is not a property of a model — it is a model-target pair.**
-A system can pass a standard calibration check while its probabilities mislead
-about what a regulator actually cares about.
+**Calibration contrast: the methodological finding.** The historical-with-proxy
+model is **well calibrated to the biased label it was trained on** (ECE 0.016
+vs `Y_hist`) and **badly miscalibrated to true eligibility** (ECE 0.110 vs
+`Y_true`). The 【entity-oracle¦canonical_name=Oracle】 shows the reverse pattern: ECE 0.017 against truth and
+0.125 against the historical label. **"Calibrated" is not a property of a model
+alone; it is a property of a model-target pair.** A system can pass a standard
+calibration check while its probabilities mislead about what a regulator
+actually cares about.
 
 **Reliance metrics.** RAIR (accepting correct advice) and RSR (resisting wrong
-advice) separate two distinct abilities. Blind-follow has RAIR = 1, RSR = 0;
-blind-ignore has the reverse; the intermediate policies score moderately on
-both. A high switch rate is not appropriate reliance.
+advice) separate two distinct abilities. Always-follow-AI has RAIR = 1 and
+RSR = 0; human-only has the reverse. The confidence-sensitive policy is more
+balanced (RAIR 0.616, RSR 0.529). The evidence-checklist policy, as specified,
+behaves almost like blind following (RAIR 0.997, RSR 0.029). Uncertainty
+deferral defers 15.3% of cases and raises decided-case accuracy to 0.733, but
+the FNR gap among decided cases rises to 0.244. Higher decided-case accuracy
+therefore does not by itself show a fairer process.
 
 **Design iteration caught by prediction-first discipline.** An early run gave
 a *negative* FNR gap — the opposite direction from intent — because the proxy
@@ -97,12 +106,12 @@ This is a **methods demonstration**, not empirical evidence.
 
 ## How a reader can verify everything
 
-    git clone https://github.com/<your-handle>/appropriate-reliance-licensing-simulation.git
+    git clone https://github.com/iwuchi/appropriate-reliance-licensing-simulation.git
     cd appropriate-reliance-licensing-simulation
     python -m venv .venv && source .venv/bin/activate
     pip install -r requirements.txt && pip install -e .
-    python -m pytest -q                        # 31 passed
+    python -m pytest -q                        # 40 passed
     python -m licensing_sim.run_experiment --config config/default.yaml
-    # -> results/tables/ (7 CSVs) and results/figures/ (5 PNGs)
+    # -> results/tables/ (8 CSVs) and results/figures/ (5 PNGs)
 
 Full walkthrough: `docs/how_to_reproduce.md`. All numbers: `docs/results_summary.md`.

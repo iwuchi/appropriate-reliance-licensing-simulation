@@ -14,10 +14,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-
 def _sigmoid(x: np.ndarray) -> np.ndarray:
     return 1.0 / (1.0 + np.exp(-x))
-
 
 def _sample_bernoulli(p: np.ndarray, rng: np.random.Generator) -> np.ndarray:
     return (rng.random(len(p)) < p).astype(int)
@@ -51,6 +49,8 @@ def generate_true_eligibility(
     eta = np.full(len(df), float(te["intercept"]))
     for feat, coef in te["coefficients"].items():
         eta = eta + float(coef) * df[feat].to_numpy()
+    if not cfg["data"].get("equal_true_base_rates", True):
+        eta = eta + float(cfg["data"]["unequal_group_b_log_odds_shift"]) * df["is_group_b"].to_numpy()
     p = _sigmoid(eta)
     df["p_true"] = p
     df["y_true"] = _sample_bernoulli(p, rng)
@@ -85,11 +85,14 @@ def generate_historical_decision(
     df: pd.DataFrame, cfg: dict, rng: np.random.Generator
 ) -> pd.DataFrame:
     """Historical label: uses observed features, proxy, and Group B penalty."""
+    te = cfg["true_eligibility"]
     hd = cfg["historical_decision"]
-    eta = np.full(len(df), float(hd["intercept"]))
-    for feat, coef in hd["coefficients"].items():
-        eta = eta + float(coef) * df[feat].to_numpy()
+    eta = np.full(len(df), float(te["intercept"]))
+    for feat, coef in te["coefficients"].items():
+        values = df["documentation_observed"] if feat == "documentation_true" else df[feat]
+        eta = eta + float(coef) * values.to_numpy()
     eta = eta + float(hd["group_b_penalty"]) * df["is_group_b"].to_numpy()
+    eta = eta + float(hd["proxy_coefficient"]) * df["proxy"].to_numpy()
     p = _sigmoid(eta)
     df["p_hist"] = p
     df["y_hist"] = _sample_bernoulli(p, rng)

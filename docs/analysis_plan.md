@@ -96,3 +96,20 @@ This artifact does not, and cannot, demonstrate unfairness of any real
 regulator, group, or licensing system. Groups A and B are abstract. The
 reviewer is a policy model. The parameters are assumptions. See
 `docs/limitations.md` for the full list.
+
+
+---
+
+## Final results status (appended after final pipeline correction)
+
+The earlier Results Status section above records an intermediate run and is superseded by this section. The hypotheses themselves were not edited.
+
+| Hypothesis | Final outcome | Final evidence |
+|---|---|---|
+| H1 | **Confirmed** | Historical-with-proxy FNR gap = 0.1892 on the default seed; Monte Carlo mean = 0.2112 across 30 seeds |
+| H2 | **Confirmed** | Removing the proxy reduced the FNR gap from 0.1892 to 0.0907, but did not eliminate it |
+| H3 | **Confirmed** | Historical-with-proxy ECE = 0.0161 against `y_hist` and 0.1098 against `y_true`; group calibration shows systematic under-prediction for Group B |
+| H4 | **Partially confirmed** | Always-follow-AI mirrors the model gap. Confidence-sensitive reliance is comparatively balanced (RAIR 0.6161, RSR 0.5291) and reduces the final FNR gap to 0.1098. The evidence-checklist rule does not correct much in this specification (RAIR 0.9972, RSR 0.0291; final FNR gap 0.1812) |
+| H5 | **Partly supported, burden prediction not supported** | Decided-case accuracy rises to 0.7334, but deferral is 16.5% for Group A and 14.1% for Group B, so Group B is not deferred more often. The decided-case FNR gap rises to 0.2441 |
+
+Final interpretation: deferral was analysed by group. It improves accuracy only among cases that remain decided; it does not establish a fairer overall process because deferred-case outcomes are not modelled.

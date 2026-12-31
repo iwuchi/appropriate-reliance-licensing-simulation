@@ -1,4 +1,5 @@
-"""Load and validate the project configuration."""
+from __future__ import annotations
+"""Load the project configuration."""
 from pathlib import Path
 import yaml
 

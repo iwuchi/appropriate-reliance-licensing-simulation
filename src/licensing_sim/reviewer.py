@@ -24,6 +24,18 @@ def _sigmoid(x):
     return 1.0 / (1.0 + np.exp(-x))
 
 
+def checklist_evidence_probability(df: pd.DataFrame, cfg: dict) -> np.ndarray:
+    """Evidence score from observable checklist items only.
+
+    Uses documentation_observed, not documentation_true. It does not use
+    group, is_group_b, proxy, y_true, y_hist, p_true, or p_hist.
+    """
+    reviewer_cfg = cfg["reviewer"]
+    eta = np.full(len(df), float(reviewer_cfg["checklist_intercept"]))
+    for feat, coef in reviewer_cfg["checklist_weights"].items():
+        eta = eta + float(coef) * df[feat].to_numpy()
+    return _sigmoid(eta)
+
 def generate_reviewer_initial(df: pd.DataFrame, cfg: dict, rng: np.random.Generator) -> np.ndarray:
     """H ~ Bernoulli(sigmoid(logit(p_true) + Normal(0, skill_noise_sd))).
 
@@ -38,7 +50,8 @@ def generate_reviewer_initial(df: pd.DataFrame, cfg: dict, rng: np.random.Genera
 
 
 def apply_policy(policy_name: str, h: np.ndarray, proba: np.ndarray,
-                 cfg: dict, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
+                 cfg: dict, rng: np.random.Generator,
+                 evidence_proba: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
     """Return (f_final, deferred_mask). f = -1 where deferred."""
     n = len(h)
     threshold = float(cfg["models"]["primary_threshold"])
@@ -59,12 +72,15 @@ def apply_policy(policy_name: str, h: np.ndarray, proba: np.ndarray,
         follow_ai = confidence > (1.0 - trust)
         f = np.where(follow_ai, y_hat, h)
     elif policy_name == "evidence_checklist":
-        # stochastic: follow AI with probability trust, else keep H
-        follow_ai = rng.random(n) < trust
-        f = np.where(follow_ai, y_hat, h)
+        if evidence_proba is None:
+            raise ValueError("evidence_checklist requires evidence_proba")
+        evidence_proba = np.asarray(evidence_proba, dtype=float)
+        f = y_hat.copy()
+        f = np.where(evidence_proba >= cutoff, 1, f)
+        f = np.where(evidence_proba <= 1.0 - cutoff, 0, f)
     elif policy_name == "uncertainty_deferral":
         # defer when probability is close to the decision threshold
-        band = 0.10
+        band = float(cfg["reviewer"]["deferral_band"])
         deferred = (np.abs(proba - threshold) < band).astype(int)
         f = np.where(deferred == 1, -1, y_hat)
     else:
@@ -78,10 +94,11 @@ def simulate_all_policies(df: pd.DataFrame, proba: np.ndarray,
     """Return a copy of df with f_final_<policy> and deferred_<policy> columns."""
     out = df.copy()
     h = out["h_initial"].to_numpy()
+    evidence_proba = checklist_evidence_probability(out, cfg)
     for policy in cfg["reviewer"]["policies"]:
         # seed a fresh rng stream per policy so policies are independent
         policy_rng = np.random.default_rng(_policy_seed(int(cfg["project"]["seed"]), policy))
-        f, deferred = apply_policy(policy, h, proba, cfg, policy_rng)
+        f, deferred = apply_policy(policy, h, proba, cfg, policy_rng, evidence_proba=evidence_proba)
         out[f"f_final_{policy}"] = f
         out[f"deferred_{policy}"] = deferred
     return out

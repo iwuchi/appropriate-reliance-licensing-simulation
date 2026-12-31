@@ -152,7 +152,7 @@ def reliability_curve(y_true, proba, n_bins=10):
 
 
 # ------------------------------------------------------------------ reliance
-def reliance_metrics(y_true, h, f, y_hat):
+def reliance_metrics(y_true, h, f, y_hat, deferred=None):
     """RAIR, RSR, overreliance, underreliance, switch rates.
 
     Denominator logic (do not confuse these):
@@ -165,12 +165,21 @@ def reliance_metrics(y_true, h, f, y_hat):
     h = np.asarray(h).astype(int)
     f = np.asarray(f).astype(int)
     y_hat = np.asarray(y_hat).astype(int)
+    if deferred is None:
+        deferred = np.zeros(len(y_true), dtype=int)
+    deferred = np.asarray(deferred).astype(int)
+    decided = deferred == 0
+    y_true = y_true[decided]
+    h = h[decided]
+    f = f[decided]
+    y_hat = y_hat[decided]
 
     denom_rair = (h != y_true) & (y_hat == y_true)
     denom_rsr = (h == y_true) & (y_hat != y_true)
 
     rair = _safe_div(((f == y_hat) & denom_rair).sum(), denom_rair.sum())
     rsr = _safe_div(((f == h) & denom_rsr).sum(), denom_rsr.sum())
+    
     overreliance = _safe_div(((f == y_hat) & denom_rsr).sum(), denom_rsr.sum())
     underreliance = _safe_div(((f != y_hat) & denom_rair).sum(), denom_rair.sum())
 
@@ -186,4 +195,58 @@ def reliance_metrics(y_true, h, f, y_hat):
         "underreliance": underreliance,
         "n_rair_denom": int(denom_rair.sum()),
         "n_rsr_denom": int(denom_rsr.sum()),
+        "n_total": int(len(decided)),
+        "n_decided": int(decided.sum()),
+        "n_deferred": int((~decided).sum()),
+        "defer_rate": float((~decided).mean()) if len(decided) else float("nan"),
+        "coverage": float(decided.mean()) if len(decided) else float("nan"),
     }
+
+# ------------------------------------------------------------------ reliance
+def calibration_intercept_slope(y_true, proba):
+    """Fit logit(P(Y=1)) = a + b * logit(proba) by simple Newton steps.
+
+    Perfect calibration on the logit scale is a = 0 and b = 1.
+    """
+    y = np.asarray(y_true, dtype=float)
+    p = np.clip(np.asarray(proba, dtype=float), 1e-6, 1 - 1e-6)
+    x = np.log(p / (1 - p))
+    X = np.column_stack([np.ones(len(y)), x])
+    beta = np.array([0.0, 1.0], dtype=float)
+    for _ in range(50):
+        eta = X @ beta
+        mu = 1.0 / (1.0 + np.exp(-eta))
+        w = np.clip(mu * (1 - mu), 1e-9, None)
+        grad = X.T @ (y - mu)
+        hess = X.T @ (X * w[:, None])
+        step = np.linalg.solve(hess, grad)
+        beta = beta + step
+        if np.max(np.abs(step)) < 1e-10:
+            break
+    return {"intercept": float(beta[0]), "slope": float(beta[1])}
+
+
+def calibration_by_group(y_true, proba, group, n_bins=10):
+    """Binned calibration table separately for Group A and Group B."""
+    y_true = np.asarray(y_true, dtype=float)
+    proba = np.asarray(proba, dtype=float)
+    group = np.asarray(group)
+    edges = np.linspace(0.0, 1.0, n_bins + 1)
+    rows = []
+    for g in ["A", "B"]:
+        for i in range(n_bins):
+            lo, hi = edges[i], edges[i + 1]
+            if i < n_bins - 1:
+                mask = (group == g) & (proba >= lo) & (proba < hi)
+            else:
+                mask = (group == g) & (proba >= lo) & (proba <= hi)
+            rows.append({
+                "group": g,
+                "bin": i,
+                "bin_lo": float(lo),
+                "bin_hi": float(hi),
+                "n": int(mask.sum()),
+                "mean_predicted": float(proba[mask].mean()) if mask.sum() else float("nan"),
+                "mean_observed": float(y_true[mask].mean()) if mask.sum() else float("nan"),
+            })
+    return pd.DataFrame(rows)

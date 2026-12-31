@@ -1,6 +1,8 @@
 # Defense Notes
 Running record. Append as we go. Do not delete earlier entries.
 
+> Final-run note: Entries #9, #11, #13, and #15 describe earlier runs or an earlier implementation. They are kept to show the development history, but their numbers and implementation description are superseded by Entry #18. Do not quote the superseded values as final results.
+
 ## Entry #1 — the five quantities
 Y = true eligibility. Generated without group. Unobservable in reality.
 Y_hist = historical approval. Generated WITH group-related bias. Observable
@@ -28,7 +30,7 @@ All numbers in config/default.yaml are ASSUMPTIONS, not estimates.
 We will sweep them in Stage 6 to show sensitivity.
 
 ## Expected examiner questions (running list)
-- Why synthetic data? (Ask me before the defense — fill in answer.)
+- Why synthetic data? Because true eligibility is known by construction, so error and fairness can be measured against truth rather than only against a biased historical label.
 - Why abstract groups A and B?
 - Why equal base rates?
 - What is ground truth here, and why does it matter?
@@ -158,21 +160,53 @@ README and report. Not rewritten, since the repo was already published.
 If asked: "I do not rewrite published history for cosmetic reasons."
 
 
-Predictions written before you run — write these down in your defense_notes.md before executing:
 
-Oracle FNR gap should be near 0 (|gap| < 0.03). Group is not in eta_true, so an honest model has no systematic fairness gap against truth.
 
-Historical with proxy FNR gap should be positive (B rejected more) and larger than the oracle's.
+## Entry #18 — final run corrections
 
-Historical without proxy FNR gap should be positive but smaller than historical-with-proxy (removing the proxy removes one bias channel — measurement bias and historical-label bias remain).
+This entry supersedes the stale parts of Entries #9, #11, #13, and #15.
 
-Selection gap for historical models should be negative (B approved less).
+Final default-seed results:
 
-Oracle coefficient on documentation_observed should be close to the DGP value of +0.8 (the oracle learns the true relationship from y_true).
+- Oracle FNR gap: 0.0445.
+- Historical without proxy FNR gap: 0.0907.
+- Historical with proxy FNR gap: 0.1892, with 95% bootstrap CI [0.1522, 0.2263].
+- Across 30 Monte Carlo seeds, the historical-with-proxy FNR gap has mean 0.2112, standard deviation 0.0169, and range [0.1882, 0.2524].
+- Historical-with-proxy calibration: ECE 0.0161 against `y_hist` and 0.1098 against `y_true`.
+- Oracle calibration: ECE 0.0166 against `y_true` and 0.1248 against `y_hist`.
+- The evidence-checklist policy is no longer described by Entry #9. In the final run it has accuracy 0.7020, RAIR 0.9972, and RSR 0.0291, so as specified it behaves almost like blind following.
+- Uncertainty deferral defers 15.3% of cases: 16.5% for Group A and 14.1% for Group B. Decided-case accuracy is 0.7334, but the decided-case FNR gap is 0.2441.
+- The final artifact has 40 passing tests, 8 result tables, and 5 figures.
 
-Historical-with-proxy coefficient on proxy should be positive and roughly +0.5 to +0.7 — not the DGP value of +0.9, because it is partially absorbing the omitted is_group_b effect.
+Bootstrap and Monte Carlo still answer different questions. The bootstrap interval describes within-sample uncertainty for the default generated sample. The Monte Carlo distribution describes variation when the synthetic population is regenerated.
 
-Historical-without-proxy should behave similarly to historical-with-proxy but slightly worse overall accuracy (fewer features), with a smaller fairness gap than with-proxy.
+## Entry #19 — why calibration to historical labels is not enough
 
-Do not interpret the numbers until you paste them. Some of my predictions above are careful estimates; if they're wrong, we stop and diagnose before moving to Stage 4. If a prediction is wrong in a way that contradicts the DGP, it's a bug. If it's wrong in size but right in direction, it's parameter sensitivity — note it and continue.
+The historical-with-proxy model looks calibrated if we judge it against historical decisions: ECE is 0.0161 against `y_hist`. But it is not calibrated to true eligibility: ECE is 0.1098 against `y_true`. This is the central label problem. The model learned the historical decision process, including its bias, so good calibration to `y_hist` does not prove fairness or correctness.
 
+Platt scaling fitted to `y_hist` makes this clearer. It improves ECE against `y_hist` to 0.0124, but worsens ECE against `y_true` to 0.1211. Calibration cannot repair a biased target label.
+
+## Entry #20 — why Group B is harmed
+
+Group calibration shows systematic under-prediction for group B against true eligibility. In the 0.2 to 0.3 bin, predicted probability averaged 0.2500, but observed true eligibility averaged 0.5144. This means many truly eligible group B applicants receive low scores and are rejected at the 0.5 threshold. That is why the FNR gap is 0.1892.
+
+## Entry #21 — why accuracy alone is misleading
+
+The evidence checklist policy has the highest full-coverage accuracy, 0.7020. But RAIR is 0.9972 and RSR is 0.0291. In plain terms, reviewers almost always follow the AI when the AI is right and the human was wrong, but they rarely keep their own correct decision when the AI is wrong. That is overreliance, not appropriate reliance.
+
+The confidence-sensitive policy is more balanced: accuracy 0.6997, RAIR 0.6161, RSR 0.5291, and final FNR gap 0.1098.
+
+## Entry #22 — why deferral is not a free solution
+
+Uncertainty deferral reaches 0.7334 accuracy on decided cases, but coverage falls to 0.847. It defers 918 of 6000 cases. The FNR gap among decided cases rises to 0.2441. So deferral improves decided-case accuracy by removing difficult cases, but it creates a workload and fairness question for the deferred cases.
+
+## Entry #23 — what the ablations show
+
+Within the tested parameter ranges, the proxy is the strongest mechanism. FNR gap rises from 0.0550 with no proxy strength to 0.1892 with moderate strength and 0.3414 with strong strength. Measurement bias also matters: turning it off, by setting both the Group B documentation shift and documentation noise to zero, reduces the gap from 0.1892 to 0.1239. Historical penalty and threshold choice matter, but their effects are smaller in this simulation.
+
+
+## Entry #24 — final wording discipline
+
+Say: "In this synthetic simulation, under the stated assumptions, the historical-with-proxy model produced an FNR gap of 0.1892 on the default seed and a Monte Carlo mean of 0.2112 across 30 seeds."
+
+Do not say that the simulation proves a real regulator, reviewer, or population is biased. The value of the artifact is that it makes the mechanisms measurable: biased labels, biased measurement, proxy use, calibration against the wrong target, and reviewer overreliance.

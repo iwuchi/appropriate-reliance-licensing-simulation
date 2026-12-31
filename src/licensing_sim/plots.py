@@ -6,12 +6,12 @@ import numpy as np
 import pandas as pd
 
 
-def plot_fairness_gaps(fairness_df: pd.DataFrame, path: str) -> None:
+def plot_fairness_gaps(fairness_df: pd.DataFrame, path: str, threshold: float = 0.50) -> None:
     fig, ax = plt.subplots(figsize=(8, 4))
     fairness_df.set_index("model")["fnr_gap"].plot(kind="bar", ax=ax, color="C0")
     ax.axhline(0, color="k", linewidth=0.5)
     ax.set_ylabel("FNR gap (B - A)")
-    ax.set_title("Primary fairness metric by model (threshold 0.50)")
+    ax.set_title(f"Primary fairness metric by model (threshold {threshold:.2f})")
     plt.tight_layout()
     plt.savefig(path, dpi=150)
     plt.close()
@@ -47,14 +47,14 @@ def plot_rair_rsr(policy_df: pd.DataFrame, path: str) -> None:
     plt.close()
 
 
-def plot_mc_distribution(mc_df: pd.DataFrame, path: str) -> None:
+def plot_mc_distribution(mc_df: pd.DataFrame, path: str, n_seeds: int = 30) -> None:
     fig, ax = plt.subplots(figsize=(8, 4))
     groups = mc_df.groupby("model")["fnr_gap"].apply(list)
     models = list(groups.index)
     ax.boxplot([groups[m] for m in models])
     ax.set_xticklabels(models)
     ax.axhline(0, color="k", linewidth=0.5)
-    ax.set_ylabel("FNR gap across 30 Monte Carlo seeds")
+    ax.set_ylabel(f"FNR gap across {n_seeds} Monte Carlo seeds")
     ax.set_title("Monte Carlo variability of the FNR gap")
     plt.tight_layout()
     plt.savefig(path, dpi=150)

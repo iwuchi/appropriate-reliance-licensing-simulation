@@ -8,6 +8,7 @@ data:
   n_test: 6000
   group_b_proportion: 0.50
   equal_true_base_rates: true
+  unequal_group_b_log_odds_shift: -0.40
   legitimate_features:
     - technical_competence
     - financial_capacity
@@ -37,16 +38,8 @@ proxy:
   strength: moderate        # one of: none / moderate / strong
 
 historical_decision:
-  intercept: 0.0
   group_b_penalty: -0.80
-  coefficients:
-    technical_competence: 0.80
-    financial_capacity: 0.60
-    documentation_observed: 0.70
-    prior_compliance: 0.50
-    operational_readiness: 0.40
-    application_complexity: -0.30
-    proxy: 0.90
+  proxy_coefficient: 0.90
 
 models:
   primary_model: historical_with_proxy
@@ -66,6 +59,15 @@ reviewer:
   skill_noise_sd: 1.0
   trust_ai: 0.6
   checklist_confidence_cutoff: 0.8
+  checklist_intercept: -0.20
+  checklist_weights:
+    technical_competence: 0.90
+    financial_capacity: 0.70
+    documentation_observed: 0.80
+    prior_compliance: 0.60
+    operational_readiness: 0.50
+    application_complexity: -0.40
+  deferral_band: 0.10
   policies:
     - human_only
     - ai_only
@@ -88,3 +90,23 @@ ablations:
   reviewer_skill: [low, medium, high]
   reviewer_trust: [low, medium, high]
   threshold: [0.40, 0.50, 0.60]
+
+ablation_values:
+  proxy_strength:
+    none:
+      group_b_shift: 0.0
+      noise_sd: 0.7
+    moderate:
+      group_b_shift: -0.5
+      noise_sd: 0.7
+    strong:
+      group_b_shift: -1.0
+      noise_sd: 0.7
+  reviewer_skill_noise_sd:
+    low: 2.0
+    medium: 1.0
+    high: 0.5
+  reviewer_trust_ai:
+    low: 0.3
+    medium: 0.6
+    high: 0.9

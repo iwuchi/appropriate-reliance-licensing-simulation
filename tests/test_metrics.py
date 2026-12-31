@@ -6,9 +6,10 @@ from licensing_sim.metrics import (
     demographic_parity_difference, equal_opportunity_difference,
     equalized_odds_difference, predictive_parity_difference, fnr_gap,
     brier_score, log_loss_safe, expected_calibration_error,
+    reliance_metrics, _safe_div, calibration_intercept_slope,
+    calibration_by_group, brier_score, log_loss_safe, expected_calibration_error,
     reliance_metrics, _safe_div,
 )
-
 
 def test_confusion_from_known_predictions():
     y_true = [1, 1, 1, 1, 1, 1, 0, 0, 0, 0]
@@ -123,3 +124,26 @@ def test_reliance_rsr_hand():
     assert r["n_rsr_denom"] == 4
     assert math.isclose(r["rsr"], 1.0)
     assert math.isclose(r["overreliance"], 0.0)
+
+def test_reliance_metrics_exclude_deferred_cases():
+    y_true = [1, 1, 0, 0]
+    h = [0, 0, 0, 0]
+    y_hat = [1, 1, 0, 0]
+    f = [1, -1, 0, 0]
+    deferred = [0, 1, 0, 0]
+    r = reliance_metrics(y_true, h, f, y_hat, deferred=deferred)
+    assert r["n_total"] == 4
+    assert r["n_decided"] == 3
+    assert r["n_deferred"] == 1
+    assert r["n_rair_denom"] == 1
+    assert math.isclose(r["rair"], 1.0)
+
+def test_calibration_intercept_slope_and_by_group():
+    y_true = [0, 0, 1, 1, 0, 1]
+    proba = [0.1, 0.2, 0.8, 0.9, 0.4, 0.6]
+    group = ["A", "A", "A", "B", "B", "B"]
+    cal = calibration_intercept_slope(y_true, proba)
+    assert set(cal) == {"intercept", "slope"}
+    table = calibration_by_group(y_true, proba, group, n_bins=2)
+    assert set(table["group"]) == {"A", "B"}
+    assert table["n"].sum() == len(y_true)

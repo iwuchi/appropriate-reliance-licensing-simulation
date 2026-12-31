@@ -8,3 +8,4 @@ data/generated/
 .DS_Store
 *.egg-info/
 *.kate-swp
+project_review.txt

@@ -58,3 +58,21 @@ def fit_historical_without_proxy(df_train: pd.DataFrame) -> LogisticRegression:
 def predict_proba(model: LogisticRegression, df: pd.DataFrame, features: list[str]) -> np.ndarray:
     """Return P(target = 1) for each row."""
     return model.predict_proba(df[features].to_numpy())[:, 1]
+
+def _logit(p: np.ndarray) -> np.ndarray:
+    p = np.clip(np.asarray(p, dtype=float), 1e-6, 1 - 1e-6)
+    return np.log(p / (1 - p))
+
+
+def fit_platt_scaler(proba: np.ndarray, y: np.ndarray) -> LogisticRegression:
+    """Fit Platt scaling on validation probabilities and validation labels."""
+    X = _logit(proba).reshape(-1, 1)
+    scaler = LogisticRegression(max_iter=2000, solver="lbfgs", C=1e6)
+    scaler.fit(X, np.asarray(y).astype(int))
+    return scaler
+
+
+def apply_platt_scaler(scaler: LogisticRegression, proba: np.ndarray) -> np.ndarray:
+    """Apply a fitted Platt scaler to test probabilities."""
+    X = _logit(proba).reshape(-1, 1)
+    return scaler.predict_proba(X)[:, 1]
